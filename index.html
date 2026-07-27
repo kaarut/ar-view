@@ -8,10 +8,55 @@
 <style>
   html, body { margin: 0; height: 100%; background: #f2f2f2; }
   model-viewer { width: 100%; height: 100dvh; }
+
+  .dot { display: none; }
+
+  .dim {
+    background: rgba(255, 255, 255, 0.85);
+    border-radius: 4px;
+    border: none;
+    box-sizing: border-box;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+    color: rgba(0, 0, 0, 0.8);
+    display: block;
+    font-family: Helvetica Neue, sans-serif;
+    font-size: 1em;
+    font-weight: 700;
+    max-width: 128px;
+    padding: 0.5em 1em;
+    position: absolute;
+    width: max-content;
+    height: max-content;
+    transform: translate3d(-50%, -50%, 0);
+    pointer-events: none;
+    --min-hotspot-opacity: 0;
+  }
+
+  @media only screen and (max-width: 800px) {
+    .dim { font-size: 3vw; }
+  }
+
+  .dimensionLineContainer { pointer-events: none; display: block; }
+  .dimensionLine { stroke: #16a5e6; stroke-width: 2; stroke-dasharray: 2; }
+
+  #controls {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    background: rgba(255, 255, 255, 0.85);
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    font-family: Helvetica Neue, sans-serif;
+    font-size: 0.9rem;
+  }
+
+  .hide { display: none; }
+  :not(:defined) > * { display: none; }
 </style>
 </head>
 <body>
 <model-viewer
+  id="viewer"
   src="Midea_794mmx299mmx223mm_AC.glb"
   alt="Midea split AC indoor unit, 794 x 299 x 223 mm"
   ar
@@ -23,6 +68,93 @@
   environment-image="neutral"
   exposure="1"
   shadow-intensity="0.6">
+
+  <button slot="hotspot-dot+X-Y-Z" class="dot" data-position="1 -1 -1" data-normal="1 0 0"></button>
+  <button slot="hotspot-dim+X-Y"   class="dim" data-position="1 -1 0"  data-normal="1 0 0"></button>
+  <button slot="hotspot-dot+X-Y+Z" class="dot" data-position="1 -1 1"  data-normal="1 0 0"></button>
+  <button slot="hotspot-dim+X+Z"   class="dim" data-position="1 0 1"   data-normal="1 0 0"></button>
+  <button slot="hotspot-dot+X+Y+Z" class="dot" data-position="1 1 1"   data-normal="0 1 0"></button>
+  <button slot="hotspot-dim+Y+Z"   class="dim" data-position="0 1 1"   data-normal="0 1 0"></button>
+  <button slot="hotspot-dot-X+Y+Z" class="dot" data-position="-1 1 1"  data-normal="0 1 0"></button>
+  <button slot="hotspot-dim-X+Z"   class="dim" data-position="-1 0 1"  data-normal="-1 0 0"></button>
+  <button slot="hotspot-dot-X-Y+Z" class="dot" data-position="-1 -1 1" data-normal="-1 0 0"></button>
+  <button slot="hotspot-dim-X-Y"   class="dim" data-position="-1 -1 0" data-normal="-1 0 0"></button>
+  <button slot="hotspot-dot-X-Y-Z" class="dot" data-position="-1 -1 -1" data-normal="-1 0 0"></button>
+
+  <svg id="dimLines" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" class="dimensionLineContainer">
+    <line class="dimensionLine"></line>
+    <line class="dimensionLine"></line>
+    <line class="dimensionLine"></line>
+    <line class="dimensionLine"></line>
+    <line class="dimensionLine"></line>
+  </svg>
+
+  <div id="controls">
+    <label for="show-dimensions">Dimensions</label>
+    <input id="show-dimensions" type="checkbox" checked>
+  </div>
 </model-viewer>
+
+<script type="module">
+  const viewer = document.querySelector('#viewer');
+  const checkbox = viewer.querySelector('#show-dimensions');
+  const dimElements = [...viewer.querySelectorAll('button'), viewer.querySelector('#dimLines')];
+
+  function setVisibility(visible) {
+    dimElements.forEach(el => el.classList.toggle('hide', !visible));
+  }
+  checkbox.addEventListener('change', () => setVisibility(checkbox.checked));
+
+  function drawLine(svgLine, dot1, dot2, dimHotspot) {
+    if (!dot1 || !dot2) return;
+    svgLine.setAttribute('x1', dot1.canvasPosition.x);
+    svgLine.setAttribute('y1', dot1.canvasPosition.y);
+    svgLine.setAttribute('x2', dot2.canvasPosition.x);
+    svgLine.setAttribute('y2', dot2.canvasPosition.y);
+    svgLine.classList.toggle('hide', !!dimHotspot && !dimHotspot.facingCamera);
+  }
+
+  const dimLines = viewer.querySelectorAll('line');
+  const q = name => viewer.queryHotspot(name);
+
+  const renderSVG = () => {
+    drawLine(dimLines[0], q('hotspot-dot+X-Y-Z'), q('hotspot-dot+X-Y+Z'), q('hotspot-dim+X-Y'));
+    drawLine(dimLines[1], q('hotspot-dot+X-Y+Z'), q('hotspot-dot+X+Y+Z'), q('hotspot-dim+X+Z'));
+    drawLine(dimLines[2], q('hotspot-dot+X+Y+Z'), q('hotspot-dot-X+Y+Z'));
+    drawLine(dimLines[3], q('hotspot-dot-X+Y+Z'), q('hotspot-dot-X-Y+Z'), q('hotspot-dim-X+Z'));
+    drawLine(dimLines[4], q('hotspot-dot-X-Y+Z'), q('hotspot-dot-X-Y-Z'), q('hotspot-dim-X-Y'));
+  };
+
+  viewer.addEventListener('load', () => {
+    const c = viewer.getBoundingBoxCenter();
+    const s = viewer.getDimensions();
+    const x2 = s.x / 2, y2 = s.y / 2, z2 = s.z / 2;
+
+    const place = (name, x, y, z, label) => {
+      viewer.updateHotspot({name, position: `${x} ${y} ${z}`});
+      if (label != null) viewer.querySelector(`button[slot="${name}"]`).textContent = label;
+    };
+    const cm = v => `${(v * 100).toFixed(1)} cm`;
+
+    place('hotspot-dot+X-Y-Z', c.x + x2, c.y - y2, c.z - z2);
+    place('hotspot-dim+X-Y',   c.x + x2 * 1.2, c.y - y2 * 1.1, c.z, cm(s.z));
+    place('hotspot-dot+X-Y+Z', c.x + x2, c.y - y2, c.z + z2);
+    place('hotspot-dim+X+Z',   c.x + x2 * 1.2, c.y, c.z + z2 * 1.2, cm(s.y));
+    place('hotspot-dot+X+Y+Z', c.x + x2, c.y + y2, c.z + z2);
+    place('hotspot-dim+Y+Z',   c.x, c.y + y2 * 1.1, c.z + z2 * 1.1, cm(s.x));
+    place('hotspot-dot-X+Y+Z', c.x - x2, c.y + y2, c.z + z2);
+    place('hotspot-dim-X+Z',   c.x - x2 * 1.2, c.y, c.z + z2 * 1.2, cm(s.y));
+    place('hotspot-dot-X-Y+Z', c.x - x2, c.y - y2, c.z + z2);
+    place('hotspot-dim-X-Y',   c.x - x2 * 1.2, c.y - y2 * 1.1, c.z, cm(s.z));
+    place('hotspot-dot-X-Y-Z', c.x - x2, c.y - y2, c.z - z2);
+
+    renderSVG();
+    viewer.addEventListener('camera-change', renderSVG);
+  });
+
+  viewer.addEventListener('ar-status', (e) => {
+    document.querySelector('#controls').classList.toggle('hide', e.detail.status === 'session-started');
+  });
+</script>
 </body>
 </html>
