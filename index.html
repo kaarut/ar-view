@@ -48,7 +48,12 @@
     padding: 0.5rem 0.75rem;
     font-family: Helvetica Neue, sans-serif;
     font-size: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
   }
+
+  #controls > div { display: flex; align-items: center; gap: 0.4rem; }
 
   .hide { display: none; }
   :not(:defined) > * { display: none; }
@@ -90,15 +95,29 @@
   </svg>
 
   <div id="controls">
-    <label for="show-dimensions">Dimensions</label>
-    <input id="show-dimensions" type="checkbox" checked>
+    <div>
+      <label for="model-select">Model</label>
+      <select id="model-select">
+        <option value="Midea_794mmx299mmx223mm_AC.glb">ultra-realistic</option>
+        <option value="ac-unit.glb">simple</option>
+      </select>
+    </div>
+    <div>
+      <label for="show-dimensions">Dimensions</label>
+      <input id="show-dimensions" type="checkbox" checked>
+    </div>
   </div>
 </model-viewer>
 
 <script type="module">
   const viewer = document.querySelector('#viewer');
   const checkbox = viewer.querySelector('#show-dimensions');
+  const modelSelect = viewer.querySelector('#model-select');
   const dimElements = [...viewer.querySelectorAll('button'), viewer.querySelector('#dimLines')];
+
+  modelSelect.addEventListener('change', () => {
+    viewer.src = modelSelect.value;
+  });
 
   function setVisibility(visible) {
     dimElements.forEach(el => el.classList.toggle('hide', !visible));
@@ -149,8 +168,9 @@
     place('hotspot-dot-X-Y-Z', c.x - x2, c.y - y2, c.z - z2);
 
     renderSVG();
-    viewer.addEventListener('camera-change', renderSVG);
   });
+
+  viewer.addEventListener('camera-change', renderSVG);
 
   viewer.addEventListener('ar-status', (e) => {
     document.querySelector('#controls').classList.toggle('hide', e.detail.status === 'session-started');
